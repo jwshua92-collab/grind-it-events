@@ -44,10 +44,22 @@ final class ChatParser
 		}
 	}
 
+	/** Colour markers the game puts in some messages, e.g. "@ach_comp@No time to pray" on a combat task. */
+	private static final Pattern MARKER = Pattern.compile("@[^@\\s]+@");
+
+	/**
+	 * Chat text as the parsers expect it, after RuneLite's Text.removeTags: without the game's
+	 * colour markers ("@ach_comp@"), and with non-breaking spaces as plain spaces.
+	 */
+	static String clean(String message)
+	{
+		return message == null ? null : MARKER.matcher(message).replaceAll("").replace('\u00a0', ' ').trim();
+	}
+
 	/** The tier and task from a combat task completion message, or null. */
 	static CombatTask combatTask(String message)
 	{
-		Matcher m = COMBAT_TASK.matcher(message.trim());
+		Matcher m = COMBAT_TASK.matcher(clean(message));
 		if (!m.find())
 		{
 			return null;

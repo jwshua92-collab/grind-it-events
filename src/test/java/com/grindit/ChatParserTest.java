@@ -97,4 +97,25 @@ public class ChatParserTest
 		assertEquals("clan", ChatParser.broadcastType("Old Guy has left the clan."));
 		assertEquals("other", ChatParser.broadcastType("Someone has been personally thanked by the Queen."));
 	}
+
+	@Test
+	public void combatTaskAsTheGameSendsIt()
+	{
+		// the message as the game sends it (from a client log), once RuneLite has removed the tags
+		ChatParser.CombatTask t = ChatParser.combatTask(ChatParser.clean(
+			"CA_ID:596|Congratulations, you've completed an elite combat task: @ach_comp@No time to pray (4 points)."));
+		assertEquals("elite", t.tier);
+		assertEquals("No time to pray", t.task);
+	}
+
+	@Test
+	public void combatTaskWithNonBreakingSpaces()
+	{
+		// the game uses non-breaking spaces in some messages
+		ChatParser.CombatTask t = ChatParser.combatTask("Congratulations, you've completed an elite combat task: No time to pray (4\u00a0points).");
+		assertEquals("elite", t.tier);
+		assertEquals("No time to pray", t.task);
+		t = ChatParser.combatTask(ChatParser.clean("Congratulations, you've\u00a0completed an\u00a0elite combat task: No\u00a0time to pray (4\u00a0points)."));
+		assertEquals("No time to pray", t.task);
+	}
 }
