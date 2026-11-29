@@ -118,4 +118,12 @@ public class ChatParserTest
 		t = ChatParser.combatTask(ChatParser.clean("Congratulations, you've\u00a0completed an\u00a0elite combat task: No\u00a0time to pray (4\u00a0points)."));
 		assertEquals("No time to pray", t.task);
 	}
+
+	@Test
+	public void cleanDropsTheCombatTaskIdFromClanBroadcasts()
+	{
+		assertEquals("Chiester 45 has completed a grandmaster combat task: Phosani's Speedrunner.",
+			ChatParser.clean("CA_ID:405|Chiester 45 has completed a grandmaster combat task: Phosani's Speedrunner."));
+		assertEquals("combat_task", ChatParser.broadcastType(ChatParser.clean("CA_ID:405|Chiester 45 has completed a grandmaster combat task: Phosani's Speedrunner.")));
+	}
 }

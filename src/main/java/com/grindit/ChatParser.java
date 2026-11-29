@@ -46,14 +46,21 @@ final class ChatParser
 
 	/** Colour markers the game puts in some messages, e.g. "@ach_comp@No time to pray" on a combat task. */
 	private static final Pattern MARKER = Pattern.compile("@[^@\\s]+@");
+	/** The id the game puts before combat task messages and their clan broadcasts: "CA_ID:405|". */
+	private static final Pattern CA_ID = Pattern.compile("^\\s*CA_ID:\\d+\\|");
 
 	/**
 	 * Chat text as the parsers expect it, after RuneLite's Text.removeTags: without the game's
-	 * colour markers ("@ach_comp@"), and with non-breaking spaces as plain spaces.
+	 * "CA_ID:405|" prefix and colour markers ("@ach_comp@"), and with non-breaking spaces as plain spaces.
 	 */
 	static String clean(String message)
 	{
-		return message == null ? null : MARKER.matcher(message).replaceAll("").replace('\u00a0', ' ').trim();
+		if (message == null)
+		{
+			return null;
+		}
+		String t = MARKER.matcher(message).replaceAll("").replace('\u00a0', ' ');
+		return CA_ID.matcher(t).replaceFirst("").trim();
 	}
 
 	/** The tier and task from a combat task completion message, or null. */
