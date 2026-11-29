@@ -1,5 +1,7 @@
 package com.grindit;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -46,6 +48,9 @@ final class ChatParser
 
 	/** Colour markers the game puts in some messages, e.g. "@ach_comp@No time to pray" on a combat task. */
 	private static final Pattern MARKER = Pattern.compile("@[^@\\s]+@");
+	/** The game's pronoun codes: "<int_p1=0>" sets a value, "<switch,int_p1,he's,she's,they're>" picks by it. */
+	private static final Pattern INT_P = Pattern.compile("<int_p(\\d+)=(-?\\d+)>");
+	private static final Pattern SWITCH = Pattern.compile("<switch,int_p(\\d+),([^>]*)>");
 	/** A clan message addressed to this player ("To talk in your clan's channel..."): not a broadcast. */
 	private static final Pattern CLAN_NOTICE = Pattern.compile("\\b(?:you|your|you're|you've)\\b", Pattern.CASE_INSENSITIVE);
 	/** "[Clan name] " before some clan messages. */
@@ -174,6 +179,35 @@ final class ChatParser
 	}
 
 	/** The pet name from a clan pet broadcast about this player, or null. */
+	/**
+	 * Fills in the game's pronoun codes as the game client does, before RuneLite's Text.removeTags
+	 * would delete them: "<int_p1=0>Name has a funny feeling like <switch,int_p1,he's,she's,they're>
+	 * being followed" becomes "Name has a funny feeling like he's being followed".
+	 */
+	static String gameCodes(String raw)
+	{
+		if (raw == null || (!raw.contains("<int_p") && !raw.contains("<switch,")))
+		{
+			return raw;
+		}
+		Map<String, Integer> values = new HashMap<>();
+		Matcher v = INT_P.matcher(raw);
+		while (v.find())
+		{
+			values.put(v.group(1), Integer.parseInt(v.group(2)));
+		}
+		StringBuffer out = new StringBuffer();
+		Matcher s = SWITCH.matcher(raw);
+		while (s.find())
+		{
+			String[] options = s.group(2).split(",", -1);
+			int i = values.getOrDefault(s.group(1), options.length - 1);     // not given: the last ("they're")
+			s.appendReplacement(out, Matcher.quoteReplacement(options[i >= 0 && i < options.length ? i : options.length - 1]));
+		}
+		s.appendTail(out);
+		return INT_P.matcher(out).replaceAll("");
+	}
+
 	/** Whether a clan message is the game talking to this player rather than a broadcast. Broadcasts never say "you". */
 	static boolean isClanNotice(String message)
 	{

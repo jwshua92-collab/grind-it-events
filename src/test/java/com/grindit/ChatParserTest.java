@@ -137,4 +137,15 @@ public class ChatParserTest
 			ChatParser.withoutClanPrefix("[Grind It] Penny has a funny feeling like she's being followed: Heron at 5,000,000 XP."));
 		assertEquals("Rocky", ChatParser.clanPet("[Dankermen] pajdank has a funny feeling like he's being followed: Rocky at 5,850,317 XP.", "pajdank"));
 	}
+
+	@Test
+	public void pronounCodes()
+	{
+		String raw = "<int_p1=0>N0CTIS LUCIS has a funny feeling like <switch,int_p1,he's,she's,they're> being followed: Soup at 9,369,315 XP.";
+		assertEquals("N0CTIS LUCIS has a funny feeling like he's being followed: Soup at 9,369,315 XP.", ChatParser.gameCodes(raw));
+		assertEquals("N0CTIS LUCIS has a funny feeling like she's being followed: Soup at 9,369,315 XP.", ChatParser.gameCodes(raw.replace("int_p1=0", "int_p1=1")));
+		assertEquals("N0CTIS LUCIS has a funny feeling like they're being followed: Soup at 9,369,315 XP.", ChatParser.gameCodes(raw.replace("<int_p1=0>", "")));
+		assertEquals("Soup", ChatParser.clanPet(ChatParser.gameCodes(raw), "N0CTIS LUCIS"));
+		assertEquals("no codes here", ChatParser.gameCodes("no codes here"));
+	}
 }

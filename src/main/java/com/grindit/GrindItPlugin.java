@@ -353,7 +353,7 @@ public class GrindItPlugin extends Plugin
 	public void onChatMessage(ChatMessage e)
 	{
 		ChatMessageType type = e.getType();
-		String message = ChatParser.clean(e.getMessage() == null ? null : Text.removeTags(e.getMessage()));
+		String message = ChatParser.clean(e.getMessage() == null ? null : Text.removeTags(ChatParser.gameCodes(e.getMessage())));
 		if (message == null || message.startsWith(CHAT_PREFIX))
 		{
 			return;
