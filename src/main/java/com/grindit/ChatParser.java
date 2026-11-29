@@ -1,6 +1,7 @@
 package com.grindit;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -48,9 +49,13 @@ final class ChatParser
 
 	/** Colour markers the game puts in some messages, e.g. "@ach_comp@No time to pray" on a combat task. */
 	private static final Pattern MARKER = Pattern.compile("@[^@\\s]+@");
-	/** The game's pronoun codes: "<int_p1=0>" sets a value, "<switch,int_p1,he's,she's,they're>" picks by it. */
-	private static final Pattern INT_P = Pattern.compile("<int_p(\\d+)=(-?\\d+)>");
-	private static final Pattern SWITCH = Pattern.compile("<switch,int_p(\\d+),([^>]*)>");
+	/**
+	 * The game's text codes: "<int_0=27378271>" or "<int_p1=0>" stores a number; "<int_0:spacer>" shows it
+	 * ("27,378,271") and "<switch,int_p1,he's,she's,they're>" picks a word by it.
+	 */
+	private static final Pattern INT_SET = Pattern.compile("<(int_p?\\d+)=(-?\\d+)>");
+	private static final Pattern INT_SHOW = Pattern.compile("<(int_p?\\d+)(?::(\\w+))?>");
+	private static final Pattern SWITCH = Pattern.compile("<switch,(int_p?\\d+),([^>]*)>");
 	/** A clan message addressed to this player ("To talk in your clan's channel..."): not a broadcast. */
 	private static final Pattern CLAN_NOTICE = Pattern.compile("\\b(?:you|your|you're|you've)\\b", Pattern.CASE_INSENSITIVE);
 	/** "[Clan name] " before some clan messages. */
@@ -180,32 +185,43 @@ final class ChatParser
 
 	/** The pet name from a clan pet broadcast about this player, or null. */
 	/**
-	 * Fills in the game's pronoun codes as the game client does, before RuneLite's Text.removeTags
-	 * would delete them: "<int_p1=0>Name has a funny feeling like <switch,int_p1,he's,she's,they're>
+	 * Fills in the game's text codes as the game client does, before RuneLite's Text.removeTags would
+	 * delete them: "Voidwaker gem<int_0=27378271> (<int_0:spacer> coins)" becomes "Voidwaker gem
+	 * (27,378,271 coins)", and "<int_p1=0>Name has a funny feeling like <switch,int_p1,he's,she's,they're>
 	 * being followed" becomes "Name has a funny feeling like he's being followed".
 	 */
 	static String gameCodes(String raw)
 	{
-		if (raw == null || (!raw.contains("<int_p") && !raw.contains("<switch,")))
+		if (raw == null || (!raw.contains("<int_") && !raw.contains("<switch,")))
 		{
 			return raw;
 		}
-		Map<String, Integer> values = new HashMap<>();
-		Matcher v = INT_P.matcher(raw);
+		Map<String, Long> values = new HashMap<>();
+		Matcher v = INT_SET.matcher(raw);
 		while (v.find())
 		{
-			values.put(v.group(1), Integer.parseInt(v.group(2)));
+			values.put(v.group(1), Long.parseLong(v.group(2)));
 		}
-		StringBuffer out = new StringBuffer();
+		StringBuffer picked = new StringBuffer();
 		Matcher s = SWITCH.matcher(raw);
 		while (s.find())
 		{
 			String[] options = s.group(2).split(",", -1);
-			int i = values.getOrDefault(s.group(1), options.length - 1);     // not given: the last ("they're")
-			s.appendReplacement(out, Matcher.quoteReplacement(options[i >= 0 && i < options.length ? i : options.length - 1]));
+			long i = values.getOrDefault(s.group(1), (long) options.length - 1);     // not given: the last ("they're")
+			s.appendReplacement(picked, Matcher.quoteReplacement(options[i >= 0 && i < options.length ? (int) i : options.length - 1]));
 		}
-		s.appendTail(out);
-		return INT_P.matcher(out).replaceAll("");
+		s.appendTail(picked);
+		String t = INT_SET.matcher(picked).replaceAll("");
+		StringBuffer out = new StringBuffer();
+		Matcher show = INT_SHOW.matcher(t);
+		while (show.find())
+		{
+			Long n = values.get(show.group(1));
+			String text = n == null ? "" : "spacer".equalsIgnoreCase(show.group(2)) ? String.format(Locale.US, "%,d", n) : String.valueOf(n);
+			show.appendReplacement(out, Matcher.quoteReplacement(text));
+		}
+		show.appendTail(out);
+		return out.toString();
 	}
 
 	/** Whether a clan message is the game talking to this player rather than a broadcast. Broadcasts never say "you". */

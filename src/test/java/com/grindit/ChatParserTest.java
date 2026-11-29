@@ -148,4 +148,15 @@ public class ChatParserTest
 		assertEquals("Soup", ChatParser.clanPet(ChatParser.gameCodes(raw), "N0CTIS LUCIS"));
 		assertEquals("no codes here", ChatParser.gameCodes("no codes here"));
 	}
+
+	@Test
+	public void valueCodes()
+	{
+		assertEquals("Rats Sass received a drop: Voidwaker gem (27,378,271 coins) from Venenatis.",
+			ChatParser.gameCodes("Rats Sass received a drop: Voidwaker gem<int_0=27378271> (<int_0:spacer> coins) from Venenatis."));
+		assertEquals("Duumb received special loot from a raid: Lightbearer (3,181,690 coins).",
+			ChatParser.gameCodes("Duumb received special loot from a raid: Lightbearer<int_0=3181690> (<int_0:spacer> coins)."));
+		assertEquals(" Nuggy Buns has reached 20,000,000 XP in Attack.",
+			ChatParser.gameCodes(" <int_0=20000000>Nuggy Buns has reached <int_0:spacer> XP in Attack."));
+	}
 }
