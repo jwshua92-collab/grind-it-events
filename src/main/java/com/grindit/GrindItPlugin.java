@@ -32,6 +32,7 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.NpcLootReceived;
+import net.runelite.client.events.ServerNpcLoot;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.ItemStack;
 import net.runelite.client.plugins.Plugin;
@@ -48,7 +49,7 @@ import net.runelite.client.util.Text;
 )
 public class GrindItPlugin extends Plugin
 {
-	static final String VERSION = "0.2.0";
+	static final String VERSION = "0.2.1";
 	private static final String CHAT_PREFIX = "[Grind It] ";
 
 	/** Ticks to wait before sending, so the kill count message has arrived. */
@@ -302,15 +303,46 @@ public class GrindItPlugin extends Plugin
 	public void onNpcLootReceived(NpcLootReceived e)
 	{
 		NPC npc = e.getNpc();
+		if (npc != null && LootSources.reportedElsewhere(npc.getId()))
+		{
+			return;     // newer NPCs come as ServerNpcLoot; the Whisperer, Araxxor and others as LootReceived
+		}
 		addLoot(npc == null ? null : npc.getName(), "NPC", e.getItems());
+	}
+
+	@Subscribe
+	public void onServerNpcLoot(ServerNpcLoot e)
+	{
+		if (e.getComposition() == null)
+		{
+			return;
+		}
+		int id = e.getComposition().getId();
+		String name = e.getComposition().getName();
+		if (!LootSources.usesServerLoot(id, name))
+		{
+			return;     // the rest come as NpcLootReceived
+		}
+		addLoot(name, "NPC", e.getItems());
 	}
 
 	@Subscribe
 	public void onLootReceived(LootReceived e)
 	{
-		// NPC kills come through onNpcLootReceived; player kills (PvP) aren't event drops.
+		// Most NPC kills come through onNpcLootReceived or onServerNpcLoot, but RuneLite reports a few
+		// bosses (the Whisperer, Araxxor, the Royal Titans, the Gauntlet) only here. Player kills (PvP)
+		// aren't event drops.
 		String type = e.getType() == null ? "" : e.getType().name();
-		if (type.equals("NPC") || type.equals("PLAYER"))
+		if (type.equals("NPC"))
+		{
+			if (LootSources.SPECIAL_LOOT_NPC_NAMES.contains(e.getName()))
+			{
+				String source = LootSources.source(e.getName());
+				addLoot(source, source.equals(e.getName()) ? "NPC" : "EVENT", e.getItems());
+			}
+			return;
+		}
+		if (type.equals("PLAYER"))
 		{
 			return;
 		}
