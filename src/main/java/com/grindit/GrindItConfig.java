@@ -14,7 +14,7 @@ public interface GrindItConfig extends Config
 	@ConfigItem(
 		keyName = "linkCode",
 		name = "Link code",
-		description = "Your personal link code from the Grind It site's plugin page (bingo.grinditosrs.com/plugin). Keep it to yourself.",
+		description = "Your personal link code: type /plugin in the Grind It Discord, or get it at bingo.grinditosrs.com/plugin. Keep it to yourself.",
 		secret = true,
 		position = 1
 	)
@@ -48,12 +48,34 @@ public interface GrindItConfig extends Config
 	@ConfigItem(
 		keyName = "chatMessages",
 		name = "Chat messages",
-		description = "Say in your game chat what happened to each drop the plugin sends",
+		description = "Say in your game chat what happened to each drop the plugin sends, and when staff approve or deny your drops and bonuses",
 		position = 4
 	)
 	default boolean chatMessages()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = "teamUpdates",
+		name = "Team updates",
+		description = "Say in your game chat when a teammate's drop is approved and when your team completes a tile",
+		position = 5
+	)
+	default boolean teamUpdates()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "shareBroadcasts",
+		name = "Share clan broadcasts",
+		description = "Send the Grind It clan's broadcasts (drops, pets, levels and so on, other members' too) to the clan's Discord through the Grind It site, so they're posted even when no staff are online. Off unless you turn it on.",
+		position = 6
+	)
+	default boolean shareBroadcasts()
+	{
+		return false;
 	}
 
 	@ConfigSection(

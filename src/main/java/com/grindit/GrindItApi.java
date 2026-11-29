@@ -47,8 +47,8 @@ class GrindItApi
 		return !linkCode().isEmpty();
 	}
 
-	/** GET /api/plugin/state: the live event, the items to watch for, and the password. */
-	void fetchState(String rsn, Consumer<EventState> done, Consumer<String> failed)
+	/** GET /api/plugin/state: the live event, the items to watch for, the password, and news since `since`. */
+	void fetchState(String rsn, long since, Consumer<EventState> done, Consumer<String> failed)
 	{
 		HttpUrl url = endpoint("api/plugin/state");
 		if (url == null)
@@ -59,6 +59,10 @@ class GrindItApi
 		if (rsn != null)
 		{
 			url = url.newBuilder().addQueryParameter("rsn", rsn).build();
+		}
+		if (since > 0)
+		{
+			url = url.newBuilder().addQueryParameter("since", Long.toString(since)).build();
 		}
 		call(request(url).get().build(), EventState.class, done, failed);
 	}
@@ -80,6 +84,33 @@ class GrindItApi
 			body.addFormDataPart("file", "screenshot.png", RequestBody.create(PNG, png));
 		}
 		call(request(url).post(body.build()).build(), DropResult.class, done, failed);
+	}
+
+	/** POST /api/plugin/broadcast: a clan broadcast, only when sharing is turned on. Fire and forget. */
+	void sendBroadcast(String rsn, String message)
+	{
+		HttpUrl url = endpoint("api/plugin/broadcast");
+		if (url == null)
+		{
+			return;
+		}
+		JsonObject body = new JsonObject();
+		body.addProperty("playerName", rsn);
+		body.addProperty("message", message);
+		http.newCall(request(url).post(RequestBody.create(JSON, gson.toJson(body))).build()).enqueue(new Callback()
+		{
+			@Override
+			public void onFailure(Call call, IOException e)
+			{
+				// a missed copy: other members' clients relay the same broadcast
+			}
+
+			@Override
+			public void onResponse(Call call, Response response)
+			{
+				response.close();
+			}
+		});
 	}
 
 	private Request.Builder request(HttpUrl url)
@@ -162,7 +193,7 @@ class GrindItApi
 		}
 		if (code == 401)
 		{
-			return "your link code isn't valid: get a new one from the plugin page";
+			return "your link code isn't valid: get a new one with /plugin in the Grind It Discord";
 		}
 		return "the site answered " + code;
 	}

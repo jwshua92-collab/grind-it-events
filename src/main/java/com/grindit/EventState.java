@@ -11,9 +11,30 @@ final class EventState
 	String player;
 	Event event;
 	List<String> items;
+	/** Combat task names a live bonus wants (from 0.2.0). */
+	List<String> tasks;
+	/** The clan whose broadcasts may be shared. */
+	String clan;
+	/** The kinds of broadcast staff want shared (null: all). See ChatParser.broadcastType. */
+	List<String> broadcastTypes;
 	String password;
 	String message;
 	int refreshMinutes;
+	/** What's happened since the plugin last asked (from 0.2.0), and what to ask from next time. */
+	List<News> news;
+	long newsCursor;
+
+	static final class News
+	{
+		String id;
+		String kind;            // "mine": the player's own drops and bonuses; "team": teammates and tiles
+		String text;
+	}
+
+	List<News> newsItems()
+	{
+		return news == null ? Collections.emptyList() : news;
+	}
 
 	static final class Event
 	{
@@ -26,6 +47,11 @@ final class EventState
 	List<String> itemNames()
 	{
 		return items == null ? Collections.emptyList() : items;
+	}
+
+	List<String> taskNames()
+	{
+		return tasks == null ? Collections.emptyList() : tasks;
 	}
 
 	boolean hasPassword()

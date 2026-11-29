@@ -28,6 +28,77 @@ final class ChatParser
 	private static final Pattern CLAN_PET = Pattern.compile(
 		"(.+?) (?:has a funny feeling like .+ followed|feels something weird sneaking into .+ backpack|feels like .+ acquired something special): (.+?)(?: at (.+?))?\\.?$");
 
+	/** "Congratulations, you've completed a hard combat task: Titan Killer (4 points)." */
+	private static final Pattern COMBAT_TASK = Pattern.compile(
+		"Congratulations, you've completed an? (\\w+) combat task: (.+?)(?:\\s*\\(\\d+ points?\\))?\\s*\\.?\\s*$", Pattern.CASE_INSENSITIVE);
+
+	static final class CombatTask
+	{
+		final String tier;
+		final String task;
+
+		CombatTask(String tier, String task)
+		{
+			this.tier = tier;
+			this.task = task;
+		}
+	}
+
+	/** The tier and task from a combat task completion message, or null. */
+	static CombatTask combatTask(String message)
+	{
+		Matcher m = COMBAT_TASK.matcher(message.trim());
+		if (!m.find())
+		{
+			return null;
+		}
+		String task = stripEnd(m.group(2));
+		return task.isEmpty() ? null : new CombatTask(m.group(1), task);
+	}
+
+	/**
+	 * The kind of a clan broadcast, as staff pick them on the dashboard: drop, raid, pet, clog, clue,
+	 * level, quest, diary, combat_task, pb, pvp, death, clan or other. The bot sorts them with the same
+	 * rules (BC_TYPES in bot.py); keep the two in step. First match wins.
+	 */
+	private static final String[][] BROADCAST_RULES = {
+		{"pet", "funny feeling|sneaking into (?:his|her|their) backpack"},
+		{"raid", "special loot from a raid|found something special"},
+		{"clog", "new collection log item"},
+		{"clue", "clue item|clue scroll|treasure trail"},
+		{"combat_task", "combat task|combat achievement"},
+		{"diary", "\\bdiary\\b|\\bdiaries\\b"},
+		{"quest", "\\bquest\\b"},
+		{"pb", "personal best"},
+		{"death", "hardcore|lost (?:his|her|their) .*status"},
+		{"pvp", "has defeated|been defeated by|loot key"},
+		{"drop", "received a drop|received loot"},
+		{"level", "has reached "},
+		{"clan", "the clan\\b|into the clan|from the clan"},
+	};
+	private static final Pattern[] BROADCAST_PATTERNS = new Pattern[BROADCAST_RULES.length];
+
+	static
+	{
+		for (int i = 0; i < BROADCAST_RULES.length; i++)
+		{
+			BROADCAST_PATTERNS[i] = Pattern.compile(BROADCAST_RULES[i][1], Pattern.CASE_INSENSITIVE);
+		}
+	}
+
+	static String broadcastType(String message)
+	{
+		String text = message.replace('\u00a0', ' ');
+		for (int i = 0; i < BROADCAST_RULES.length; i++)
+		{
+			if (BROADCAST_PATTERNS[i].matcher(text).find())
+			{
+				return BROADCAST_RULES[i][0];
+			}
+		}
+		return "other";
+	}
+
 	static final class KillCount
 	{
 		final String boss;

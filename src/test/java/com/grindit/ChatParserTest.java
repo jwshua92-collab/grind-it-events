@@ -57,4 +57,44 @@ public class ChatParserTest
 		assertFalse(ChatParser.sameSource("Vorkath", "Zulrah"));
 		assertFalse(ChatParser.sameSource("Vorkath", null));
 	}
+
+	@Test
+	public void combatTasks()
+	{
+		ChatParser.CombatTask t = ChatParser.combatTask("Congratulations, you've completed a hard combat task: Titan Killer (4 points).");
+		assertEquals("hard", t.tier);
+		assertEquals("Titan Killer", t.task);
+		t = ChatParser.combatTask("Congratulations, you've completed an elite combat task: No time to pray.");
+		assertEquals("elite", t.tier);
+		assertEquals("No time to pray", t.task);
+		t = ChatParser.combatTask("Congratulations, you've completed a grandmaster combat task: Perfect Phantom (6 points)");
+		assertEquals("Perfect Phantom", t.task);
+		assertNull(ChatParser.combatTask("Congratulations, you've completed a hard task in the Kandarin area."));
+	}
+
+	@Test
+	public void broadcastTypes()
+	{
+		assertEquals("drop", ChatParser.broadcastType("Gr0nal received a drop: Ice element staff crown (3,140,509 coins) from Eldric the Ice King."));
+		assertEquals("raid", ChatParser.broadcastType("Blood Buck received special loot from a raid: Twisted bow."));
+		assertEquals("raid", ChatParser.broadcastType("Blood Buck found something special: Tumeken's shadow (uncharged)"));
+		assertEquals("pet", ChatParser.broadcastType("ShinyJohnny has a funny feeling like he's being followed: Bran at 120 killcount."));
+		assertEquals("pet", ChatParser.broadcastType("Penny feels something weird sneaking into her backpack: Heron at 5,000,000 XP."));
+		assertEquals("clog", ChatParser.broadcastType("The Pillar received a new collection log item: Dragon pickaxe (101/1567)"));
+		assertEquals("clue", ChatParser.broadcastType("Wally received a clue item: Ranger boots (61,000 coins) from a hard clue."));
+		assertEquals("level", ChatParser.broadcastType("Spex has reached Woodcutting level 99."));
+		assertEquals("level", ChatParser.broadcastType("Spex has reached a total level of 2000."));
+		assertEquals("level", ChatParser.broadcastType("Spex has reached combat level 126."));
+		assertEquals("quest", ChatParser.broadcastType("Gnome Guy has completed a quest: Dragon Slayer II"));
+		assertEquals("diary", ChatParser.broadcastType("Gnome Guy has completed the Elite Ardougne diary."));
+		assertEquals("combat_task", ChatParser.broadcastType("ShinyJohnny has completed a hard combat task: Titan Killer."));
+		assertEquals("combat_task", ChatParser.broadcastType("ShinyJohnny has unlocked the elite tier of rewards from Combat Achievements!"));
+		assertEquals("pb", ChatParser.broadcastType("The Pillar has achieved a new Vorkath personal best: 1:05.40"));
+		assertEquals("pvp", ChatParser.broadcastType("PkerMan has defeated Victim and received (1,234,567 coins) worth of loot!"));
+		assertEquals("pvp", ChatParser.broadcastType("PkerMan has opened a loot key worth 2,000,000 coins!"));
+		assertEquals("death", ChatParser.broadcastType("Hcim Guy has died and lost their Hardcore Ironman status."));
+		assertEquals("clan", ChatParser.broadcastType("New Guy has been invited into the clan by The Pillar."));
+		assertEquals("clan", ChatParser.broadcastType("Old Guy has left the clan."));
+		assertEquals("other", ChatParser.broadcastType("Someone has been personally thanked by the Queen."));
+	}
 }

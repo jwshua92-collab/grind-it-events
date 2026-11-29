@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
@@ -17,6 +19,7 @@ import net.runelite.api.GameState;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.NPC;
 import net.runelite.api.Player;
+import net.runelite.api.clan.ClanChannel;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
@@ -40,12 +43,12 @@ import net.runelite.client.util.Text;
 
 @PluginDescriptor(
 	name = "Grind It Events",
-	description = "Sends your Grind It clan event drops to the event site, and shows the event password",
-	tags = {"clan", "bingo", "events", "grind it", "password", "submissions"}
+	description = "Sends your Grind It clan event and bonus drops to the clan site, shows the event password, and can share clan broadcasts",
+	tags = {"clan", "bingo", "events", "grind it", "password", "submissions", "broadcasts", "botw"}
 )
 public class GrindItPlugin extends Plugin
 {
-	static final String VERSION = "0.1.0";
+	static final String VERSION = "0.2.0";
 	private static final String CHAT_PREFIX = "[Grind It] ";
 
 	/** Ticks to wait before sending, so the kill count message has arrived. */
@@ -93,6 +96,10 @@ public class GrindItPlugin extends Plugin
 	// Read by the overlay; replaced whole, on the client thread.
 	private volatile EventState state = EventState.NONE;
 	private ItemList items = ItemList.EMPTY;
+	private ItemList tasks = ItemList.EMPTY;
+	/** Where the site's news carries on from, and the news already said (the site's answers overlap a little). */
+	private long newsCursor;
+	private final Set<String> newsSeen = new LinkedHashSet<>();
 
 	// Everything below is only touched on the client thread.
 	private final List<PendingDrop> pending = new ArrayList<>();
@@ -144,6 +151,7 @@ public class GrindItPlugin extends Plugin
 		pending.clear();
 		state = EventState.NONE;
 		items = ItemList.EMPTY;
+		tasks = ItemList.EMPTY;
 		lastStatus = null;
 	}
 
@@ -179,8 +187,10 @@ public class GrindItPlugin extends Plugin
 		{
 			state = EventState.NONE;
 			items = ItemList.EMPTY;
+			tasks = ItemList.EMPTY;
 			lastStatus = null;
 			toldNoCode = false;
+			newsCursor = 0;
 			refreshWanted = true;
 		}
 	}
@@ -222,12 +232,12 @@ public class GrindItPlugin extends Plugin
 			if (!toldNoCode)
 			{
 				toldNoCode = true;
-				chat("Add your link code from bingo.grinditosrs.com/plugin in the plugin's settings to send your event drops.");
+				chat("Add your link code in the plugin's settings to send your event drops: type /plugin in the Grind It Discord to get it.");
 			}
 			return;
 		}
 		fetching = true;
-		api.fetchState(rsn,
+		api.fetchState(rsn, newsCursor,
 			s -> clientThread.invokeLater(() -> applyState(s)),
 			reason -> clientThread.invokeLater(() ->
 			{
@@ -242,11 +252,31 @@ public class GrindItPlugin extends Plugin
 		fetching = false;
 		state = s;
 		items = new ItemList(s.itemNames());
+		tasks = new ItemList(s.taskNames());
 		int minutes = s.refreshMinutes > 0 ? s.refreshMinutes : DEFAULT_REFRESH_MINUTES;
 		nextRefreshAt = System.currentTimeMillis() + minutes * 60_000L;
 		if (s.message != null)
 		{
 			status(s.message);
+		}
+		for (EventState.News n : s.newsItems())
+		{
+			if (n.id == null || n.text == null || !newsSeen.add(n.id))
+			{
+				continue;
+			}
+			if (!"team".equals(n.kind) || config.teamUpdates())
+			{
+				chat(n.text);
+			}
+		}
+		while (newsSeen.size() > 300)
+		{
+			newsSeen.remove(newsSeen.iterator().next());
+		}
+		if (s.newsCursor > 0)
+		{
+			newsCursor = s.newsCursor;
 		}
 	}
 
@@ -260,9 +290,10 @@ public class GrindItPlugin extends Plugin
 		}
 	}
 
+	/** Something to watch for: a live event's items, or a Boss/Skill of the Week or Turael Tuesday bonus. */
 	private boolean watching()
 	{
-		return !items.isEmpty() && state.event != null;
+		return !items.isEmpty() || !tasks.isEmpty();
 	}
 
 	// ── spotting drops ──────────────────────────────────────────────────────
@@ -341,6 +372,18 @@ public class GrindItPlugin extends Plugin
 			{
 				return;
 			}
+			ChatParser.CombatTask task = ChatParser.combatTask(message);
+			if (task != null)
+			{
+				if (tasks.matches(task.task))
+				{
+					Map<String, Object> extra = new LinkedHashMap<>();
+					extra.put("tier", task.tier);
+					extra.put("task", task.task);
+					pending.add(new PendingDrop("COMBAT_ACHIEVEMENT", tick, extra, null));
+				}
+				return;
+			}
 			if (ChatParser.isPet(message))
 			{
 				petTick = tick;             // named by the next untradeable drop, collection log or clan message
@@ -369,6 +412,10 @@ public class GrindItPlugin extends Plugin
 		}
 		else if (type == ChatMessageType.CLAN_MESSAGE || type == ChatMessageType.CLAN_GIM_MESSAGE)
 		{
+			if (type == ChatMessageType.CLAN_MESSAGE)
+			{
+				shareBroadcast(message);
+			}
 			if (!watching())
 			{
 				return;
@@ -378,6 +425,32 @@ public class GrindItPlugin extends Plugin
 			{
 				addPet(pet, tick);
 			}
+		}
+	}
+
+	/**
+	 * Passes a clan broadcast to the site, when the player has turned sharing on and it's
+	 * the Grind It clan's (not another clan they're in). The site keeps one copy of each.
+	 */
+	private void shareBroadcast(String message)
+	{
+		if (!config.shareBroadcasts() || !api.hasLinkCode() || state.clan == null || message.trim().isEmpty())
+		{
+			return;
+		}
+		ClanChannel clan = client.getClanChannel();
+		if (clan == null || !ChatParser.sameName(clan.getName(), state.clan))
+		{
+			return;
+		}
+		if (state.broadcastTypes != null && !state.broadcastTypes.contains(ChatParser.broadcastType(message)))
+		{
+			return;     // a kind staff haven't asked for
+		}
+		String rsn = rsn();
+		if (rsn != null)
+		{
+			api.sendBroadcast(rsn, message);
 		}
 	}
 
@@ -443,7 +516,7 @@ public class GrindItPlugin extends Plugin
 
 	private Integer killCountFor(PendingDrop p)
 	{
-		if (lastKc == null || lastKcTick == NEVER)
+		if (lastKc == null || lastKcTick == NEVER || p.type.equals("COMBAT_ACHIEVEMENT"))
 		{
 			return null;
 		}
@@ -467,6 +540,10 @@ public class GrindItPlugin extends Plugin
 		if (p.type.equals("PET"))
 		{
 			return String.valueOf(p.extra.get("petName"));
+		}
+		if (p.type.equals("COMBAT_ACHIEVEMENT"))
+		{
+			return String.valueOf(p.extra.get("task"));
 		}
 		return String.valueOf(p.extra.get("itemName"));
 	}
