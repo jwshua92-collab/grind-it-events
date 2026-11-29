@@ -434,10 +434,12 @@ public class GrindItPlugin extends Plugin
 	 */
 	private void shareBroadcast(String message)
 	{
-		if (!config.shareBroadcasts() || !api.hasLinkCode() || state.clan == null || message.trim().isEmpty())
+		if (!config.shareBroadcasts() || !api.hasLinkCode() || state.clan == null || message.trim().isEmpty()
+			|| ChatParser.isClanNotice(message))
 		{
-			return;
+			return;     // a clan notice ("To talk in your clan's channel...") isn't a broadcast
 		}
+		message = ChatParser.withoutClanPrefix(message);
 		ClanChannel clan = client.getClanChannel();
 		if (clan == null || !ChatParser.sameName(clan.getName(), state.clan))
 		{

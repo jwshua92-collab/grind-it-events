@@ -46,6 +46,10 @@ final class ChatParser
 
 	/** Colour markers the game puts in some messages, e.g. "@ach_comp@No time to pray" on a combat task. */
 	private static final Pattern MARKER = Pattern.compile("@[^@\\s]+@");
+	/** A clan message addressed to this player ("To talk in your clan's channel..."): not a broadcast. */
+	private static final Pattern CLAN_NOTICE = Pattern.compile("\\b(?:you|your|you're|you've)\\b", Pattern.CASE_INSENSITIVE);
+	/** "[Clan name] " before some clan messages. */
+	private static final Pattern CLAN_PREFIX = Pattern.compile("^\\s*\\[[^\\]]{1,30}\\]\\s*");
 	/** The id the game puts before combat task messages and their clan broadcasts: "CA_ID:405|". */
 	private static final Pattern CA_ID = Pattern.compile("^\\s*CA_ID:\\d+\\|");
 
@@ -170,13 +174,25 @@ final class ChatParser
 	}
 
 	/** The pet name from a clan pet broadcast about this player, or null. */
+	/** Whether a clan message is the game talking to this player rather than a broadcast. Broadcasts never say "you". */
+	static boolean isClanNotice(String message)
+	{
+		return CLAN_NOTICE.matcher(message).find();
+	}
+
+	/** A clan broadcast without a "[Clan name] " prefix. */
+	static String withoutClanPrefix(String message)
+	{
+		return CLAN_PREFIX.matcher(message).replaceFirst("");
+	}
+
 	static String clanPet(String message, String playerName)
 	{
 		if (playerName == null)
 		{
 			return null;
 		}
-		Matcher m = CLAN_PET.matcher(message.trim());
+		Matcher m = CLAN_PET.matcher(withoutClanPrefix(message).trim());
 		if (!m.find())
 		{
 			return null;

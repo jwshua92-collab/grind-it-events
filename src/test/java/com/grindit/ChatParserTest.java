@@ -126,4 +126,15 @@ public class ChatParserTest
 			ChatParser.clean("CA_ID:405|Chiester 45 has completed a grandmaster combat task: Phosani's Speedrunner."));
 		assertEquals("combat_task", ChatParser.broadcastType(ChatParser.clean("CA_ID:405|Chiester 45 has completed a grandmaster combat task: Phosani's Speedrunner.")));
 	}
+
+	@Test
+	public void clanNoticesAndPrefixes()
+	{
+		assertTrue(ChatParser.isClanNotice("To talk in your clan's channel, start each line of chat with // or /c."));
+		assertFalse(ChatParser.isClanNotice("Sanevin received a new collection log item: Zombie gloves (20/1738)"));
+		assertFalse(ChatParser.isClanNotice("Chiester 45 has completed a grandmaster combat task: Phosani's Speedrunner."));
+		assertEquals("Penny has a funny feeling like she's being followed: Heron at 5,000,000 XP.",
+			ChatParser.withoutClanPrefix("[Grind It] Penny has a funny feeling like she's being followed: Heron at 5,000,000 XP."));
+		assertEquals("Rocky", ChatParser.clanPet("[Dankermen] pajdank has a funny feeling like he's being followed: Rocky at 5,850,317 XP.", "pajdank"));
+	}
 }
