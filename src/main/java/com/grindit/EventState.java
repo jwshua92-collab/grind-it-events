@@ -15,6 +15,8 @@ final class EventState
 	List<String> tasks;
 	/** The clan whose broadcasts may be shared. */
 	String clan;
+	/** Set while an Unluckfest is running (from 0.2.2): send every clue casket opened. */
+	Clues clues;
 	/** The kinds of broadcast staff want shared (null: all). See ChatParser.broadcastType. */
 	List<String> broadcastTypes;
 	String password;
@@ -34,6 +36,17 @@ final class EventState
 	List<News> newsItems()
 	{
 		return news == null ? Collections.emptyList() : news;
+	}
+
+	static final class Clues
+	{
+		int eventId;
+		String name;
+	}
+
+	boolean wantsClues()
+	{
+		return clues != null;
 	}
 
 	static final class Event

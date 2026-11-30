@@ -159,4 +159,37 @@ public class ChatParserTest
 		assertEquals(" Nuggy Buns has reached 20,000,000 XP in Attack.",
 			ChatParser.gameCodes(" <int_0=20000000>Nuggy Buns has reached <int_0:spacer> XP in Attack."));
 	}
+
+	@Test
+	public void clueTier()
+	{
+		assertEquals("Elite", ChatParser.clueTier("Clue Scroll (Elite)"));
+		assertEquals("Beginner", ChatParser.clueTier("Clue Scroll (Beginner)"));
+		assertEquals("Master", ChatParser.clueTier("clue scroll (master)"));
+		assertNull(ChatParser.clueTier("Reward pool (Tempoross)"));
+		assertNull(ChatParser.clueTier("Clue Scroll (Grandmaster)"));
+		assertNull(ChatParser.clueTier("Barrows"));
+		assertNull(ChatParser.clueTier(null));
+	}
+
+	@Test
+	public void bigFish()
+	{
+		assertEquals("Big swordfish", ChatParser.bigFish("You catch an enormous swordfish!"));
+		assertEquals("Big bass", ChatParser.bigFish("You catch an enormous bass!"));
+		assertEquals("Big shark", ChatParser.bigFish("You catch an enormous shark!"));
+		assertEquals("Huge halibut", ChatParser.bigFish("You catch a huge halibut!"));
+		assertEquals("Huge halibut", ChatParser.bigFish("Jolly Jim catches a huge halibut!"));
+		assertEquals("Swift marlin", ChatParser.bigFish("Cabin Boy Jenkins catches a swift marlin!"));
+		assertEquals("Purplefin", ChatParser.bigFish("You catch a purplefin!"));
+		assertEquals("Giant blue krill", ChatParser.bigFish("You catch a giant blue krill!"));
+		assertEquals("Golden haddock", ChatParser.bigFish("Jolly Jim catches a golden haddock!"));
+		assertEquals("Golden tench", ChatParser.bigFish("The cormorant has brought you a very strange tench."));
+		assertEquals("Golden tench", ChatParser.bigFish("The cormorant is about to eat a strange tench before you quickly yank it out of its mouth."));
+		assertNull(ChatParser.bigFish("The cormorant has brought you a tench."));
+		assertNull(ChatParser.bigFish("You catch a raw swordfish."));
+		assertNull(ChatParser.bigFish("You catch 3 marlin!"));
+		assertNull(ChatParser.bigFish("Jolly Jim catches 2 marlin!"));
+		assertNull(ChatParser.bigFish("You catch a haddock!"));
+	}
 }

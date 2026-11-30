@@ -166,6 +166,59 @@ final class ChatParser
 		}
 	}
 
+	/**
+	 * A big fish caught by the player or, while sailing, a crewmate: "You catch an enormous swordfish!",
+	 * "Jolly Jim catches a huge halibut!", and aerial fishing's golden tench. They don't come as loot,
+	 * only as these messages.
+	 */
+	private static final Pattern BIG_FISH = Pattern.compile(
+		"^(?:You catch|.{1,40}? catches) (?:an? )?(enormous [a-z]+|huge halibut|giant blue krill|golden haddock|orangefin|purplefin|swift marlin)!$",
+		Pattern.CASE_INSENSITIVE);
+	/** Aerial fishing's golden tench: "The cormorant has brought you a very strange tench." or "...eat a strange tench...". */
+	private static final Pattern GOLDEN_TENCH = Pattern.compile("^The cormorant (?:has brought you a very|is about to eat a) strange tench\\b.*");
+
+	/** The item a big fish message is about ("enormous bass" → "Big bass", "huge halibut" → "Huge halibut"), or null. */
+	static String bigFish(String message)
+	{
+		if (message == null)
+		{
+			return null;
+		}
+		if (GOLDEN_TENCH.matcher(message.trim()).matches())
+		{
+			return "Golden tench";
+		}
+		Matcher m = BIG_FISH.matcher(message.trim());
+		if (!m.matches())
+		{
+			return null;
+		}
+		String fish = m.group(1).toLowerCase(Locale.ROOT);
+		if (fish.startsWith("enormous "))
+		{
+			fish = "big " + fish.substring("enormous ".length());
+		}
+		return Character.toUpperCase(fish.charAt(0)) + fish.substring(1);
+	}
+
+	private static final Pattern CLUE_LOOT = Pattern.compile("^Clue Scroll \\((Beginner|Easy|Medium|Hard|Elite|Master)\\)$", Pattern.CASE_INSENSITIVE);
+
+	/** The tier of RuneLite's clue casket loot ("Clue Scroll (Elite)" → "Elite"), or null. */
+	static String clueTier(String lootName)
+	{
+		if (lootName == null)
+		{
+			return null;
+		}
+		Matcher m = CLUE_LOOT.matcher(lootName.trim());
+		if (!m.matches())
+		{
+			return null;
+		}
+		String t = m.group(1).toLowerCase(Locale.ROOT);
+		return Character.toUpperCase(t.charAt(0)) + t.substring(1);
+	}
+
 	static String collectionLog(String message)
 	{
 		Matcher m = COLLECTION.matcher(message);

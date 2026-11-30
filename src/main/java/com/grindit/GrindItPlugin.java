@@ -5,6 +5,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -49,7 +50,7 @@ import net.runelite.client.util.Text;
 )
 public class GrindItPlugin extends Plugin
 {
-	static final String VERSION = "0.2.1";
+	static final String VERSION = "0.2.2";
 	private static final String CHAT_PREFIX = "[Grind It] ";
 
 	/** Ticks to wait before sending, so the kill count message has arrived. */
@@ -118,7 +119,7 @@ public class GrindItPlugin extends Plugin
 	/** A drop waiting a few ticks for its kill count before it's sent. */
 	private static final class PendingDrop
 	{
-		final String type;              // LOOT, COLLECTION or PET
+		final String type;              // LOOT, COLLECTION, PET, COMBAT_ACHIEVEMENT or CLUE_CASKET
 		final int tick;
 		final Map<String, Object> extra;
 		final String source;            // what dropped it, for matching its kill count
@@ -291,10 +292,11 @@ public class GrindItPlugin extends Plugin
 		}
 	}
 
-	/** Something to watch for: a live event's items, or a Boss/Skill of the Week or Turael Tuesday bonus. */
+	/** Something to watch for: a live event's items, a Boss/Skill of the Week or Turael Tuesday bonus,
+	 * or an Unluckfest's clue caskets. */
 	private boolean watching()
 	{
-		return !items.isEmpty() || !tasks.isEmpty();
+		return !items.isEmpty() || !tasks.isEmpty() || state.wantsClues();
 	}
 
 	// ── spotting drops ──────────────────────────────────────────────────────
@@ -345,6 +347,11 @@ public class GrindItPlugin extends Plugin
 		if (type.equals("PLAYER"))
 		{
 			return;
+		}
+		String tier = ChatParser.clueTier(e.getName());
+		if (tier != null && state.wantsClues())
+		{
+			sendClueCasket(tier, e.getItems());
 		}
 		addLoot(e.getName(), type, e.getItems());
 	}
@@ -421,6 +428,25 @@ public class GrindItPlugin extends Plugin
 				petTick = tick;             // named by the next untradeable drop, collection log or clan message
 				return;
 			}
+			String fish = ChatParser.bigFish(message);
+			if (fish != null)
+			{
+				if (items.matches(fish))
+				{
+					// Sent as loot with no source: it isn't any boss's, so a tile's boss doesn't apply.
+					Map<String, Object> it = new LinkedHashMap<>();
+					it.put("name", fish);
+					it.put("quantity", 1);
+					it.put("priceEach", 0);
+					List<Map<String, Object>> its = new ArrayList<>();
+					its.add(it);
+					Map<String, Object> extra = new LinkedHashMap<>();
+					extra.put("category", "FISHING");
+					extra.put("items", its);
+					pending.add(new PendingDrop("LOOT", tick, extra, null));
+				}
+				return;
+			}
 			String slot = ChatParser.collectionLog(message);
 			if (slot != null)
 			{
@@ -488,6 +514,26 @@ public class GrindItPlugin extends Plugin
 		}
 	}
 
+	/** Unluckfest: every clue casket, whatever's in it, sent straight away so the screenshot shows the reward window. */
+	private void sendClueCasket(String tier, Collection<ItemStack> stacks)
+	{
+		List<Map<String, Object>> its = new ArrayList<>();
+		for (ItemStack stack : stacks == null ? Collections.<ItemStack>emptyList() : stacks)
+		{
+			ItemComposition item = itemManager.getItemComposition(stack.getId());
+			Map<String, Object> it = new LinkedHashMap<>();
+			it.put("id", stack.getId());
+			it.put("name", item == null ? String.valueOf(stack.getId()) : item.getName());
+			it.put("quantity", stack.getQuantity());
+			it.put("priceEach", itemManager.getItemPrice(stack.getId()));
+			its.add(it);
+		}
+		Map<String, Object> extra = new LinkedHashMap<>();
+		extra.put("tier", tier);
+		extra.put("items", its);
+		send(new PendingDrop("CLUE_CASKET", client.getTickCount(), extra, null));
+	}
+
 	private void addPet(String name, int tick)
 	{
 		// The pet's name can turn up two or three ways for one pet: send it once.
@@ -542,7 +588,13 @@ public class GrindItPlugin extends Plugin
 					// sent without one: the site will say it needs a screenshot
 				}
 				api.sendDrop(payload, png,
-					r -> clientThread.invokeLater(() -> chat(r.text != null ? r.text : what + " sent")),
+					r -> clientThread.invokeLater(() ->
+					{
+						if (!r.quiet)
+						{
+							chat(r.text != null ? r.text : what + " sent");
+						}
+					}),
 					reason -> clientThread.invokeLater(() -> chat(what + " wasn't sent: " + reason)));
 			});
 		});
@@ -550,7 +602,7 @@ public class GrindItPlugin extends Plugin
 
 	private Integer killCountFor(PendingDrop p)
 	{
-		if (lastKc == null || lastKcTick == NEVER || p.type.equals("COMBAT_ACHIEVEMENT"))
+		if (lastKc == null || lastKcTick == NEVER || p.type.equals("COMBAT_ACHIEVEMENT") || p.type.equals("CLUE_CASKET"))
 		{
 			return null;
 		}
@@ -578,6 +630,10 @@ public class GrindItPlugin extends Plugin
 		if (p.type.equals("COMBAT_ACHIEVEMENT"))
 		{
 			return String.valueOf(p.extra.get("task"));
+		}
+		if (p.type.equals("CLUE_CASKET"))
+		{
+			return p.extra.get("tier") + " casket";
 		}
 		return String.valueOf(p.extra.get("itemName"));
 	}
